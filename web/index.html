@@ -3,43 +3,78 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#122637">
-  <title>Network handover</title>
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Network handover · Shift console</title>
   <style>/* CONSOLE_CSS */</style>
 </head>
 <body>
-  <header><div class="frame bar">
-    <a class="brand" href="#overview"><span class="signal" aria-hidden="true"><i></i><i></i><i></i></span>Shift console</a>
-    <nav aria-label="Sections"><a href="#timeline">Cell timeline</a><a href="#incidents">Incidents</a><a href="#sleep">Sleeping cells</a></nav>
-    <span id="ref"></span>
-  </div></header>
+  <a class="skip" href="#overview">Skip to report</a>
+  <header class="masthead">
+    <div class="frame mast-inner">
+      <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Shift console</a>
+      <nav class="main-nav" aria-label="Report sections">
+        <a href="#overview" aria-current="location">Overview</a>
+        <a href="#incidents">Site incidents</a>
+        <a href="#timeline">Cell timeline</a>
+        <a href="#sleep">Sleeping cells</a>
+      </nav>
+      <span id="ref" class="report-ref" title="Handover reference"></span>
+    </div>
+  </header>
   <main id="overview" class="frame">
-    <div class="intro"><div><h1>Network handover</h1><p id="period" aria-live="polite">Loading the feed…</p></div>
+    <div class="intro">
+      <div><h1>Network handover</h1>
+        <div class="context"><p id="period" aria-live="polite">Loading the feed…</p><span id="scope"></span></div>
+      </div>
       <label class="zone">Time zone <select id="tz"><option value="UTC">UTC</option><option value="Asia/Kolkata">IST</option></select></label>
     </div>
     <div id="summary" class="metrics"></div>
-    <aside class="night" id="night" aria-label="Latest night shift"></aside>
-    <section class="panel traffic"><div class="heading"><div><h2>Downlink traffic</h2><p>Network volume per 5-minute interval</p></div><span id="peak" class="meta"></span></div>
-      <div class="chart"><div id="volumeAxis"></div><div><canvas id="trafficPlot" role="img" aria-label="Network traffic over the feed period"></canvas><div id="trafficAxis" class="axis"></div></div></div>
+    <div class="analysis-row">
+      <section class="panel traffic" aria-labelledby="traffic-title">
+        <div class="heading"><div><h2 id="traffic-title">Downlink traffic</h2><p>GB per 5-minute interval</p></div>
+          <div class="segments" role="group" aria-label="Traffic chart range">
+            <button type="button" data-view="all" aria-pressed="true">Full feed</button>
+            <button type="button" data-view="0" aria-pressed="false">Day 1</button>
+            <button type="button" data-view="1" aria-pressed="false">Day 2</button>
+          </div>
+        </div>
+        <div class="chart">
+          <div id="volumeAxis" aria-hidden="true"></div>
+          <div class="plot-area"><canvas id="trafficPlot" tabindex="0" role="img" aria-label="Downlink traffic chart. Use the left and right arrow keys to inspect an interval."></canvas>
+            <div id="trafficAxis" class="axis"></div></div>
+        </div>
+        <div class="chart-foot"><p id="peak" aria-live="polite"></p></div>
+      </section>
+      <aside class="night" id="night" aria-labelledby="night-title">
+        <h2 id="night-title">Latest night shift</h2><p id="nightPeriod"></p>
+        <div class="night-counts">
+          <div><strong id="nightUnplanned"></strong><span>Unplanned</span></div>
+          <div><strong id="nightPlanned"></strong><span>Planned</span></div>
+        </div>
+        <div id="longest" class="night-detail"></div>
+      </aside>
+    </div>
+    <section class="panel" id="incidents" aria-labelledby="incident-title">
+      <div class="heading"><div><h2 id="incident-title">Site incidents</h2><p>Overlapping outages grouped by site</p></div>
+        <label class="field"><span>Classification</span><select id="kind"><option value="all">All incidents</option><option value="unplanned">Unplanned</option><option value="planned">Planned</option></select></label></div>
+      <div class="scroll"><table><thead><tr><th scope="col">Site</th><th scope="col">Classification</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Sectors</th></tr></thead><tbody id="events"></tbody></table></div>
+      <div class="foot"><span id="eventCount"></span><div class="pager"><button id="prevEvents">Previous</button><button id="nextEvents">Next</button></div></div>
     </section>
-    <section class="panel" id="timeline"><div class="heading"><div><h2>Cell timeline</h2><p id="coverage"></p></div>
-      <div class="controls"><label>Find cell or site<input id="query" type="search" placeholder="Cell or site ID"></label>
-      <label>Time range<select id="day"><option value="all">Full feed</option><option value="0">Day 1</option><option value="1">Day 2</option></select></label></div></div>
-      <div id="legend" class="legend"></div>
-      <div class="map"><div id="mapLabels" aria-hidden="true"></div><div><div id="mapAxis" class="axis"></div>
-      <canvas id="grid" tabindex="0" role="img" aria-label="Cell status timeline. Use the arrow keys to inspect cells and intervals."></canvas></div></div>
-      <p id="inspect" class="inspect" aria-live="polite">Select a point or use the arrow keys to inspect a reading.</p>
+    <section class="panel" id="timeline" aria-labelledby="timeline-title">
+      <div class="heading"><div><h2 id="timeline-title">Cell timeline</h2><p id="coverage"></p></div>
+        <div class="controls"><label class="field"><span>Find cell or site</span><input id="query" type="search" placeholder="Cell or site ID" autocomplete="off"></label>
+          <label class="field"><span>Time range</span><select id="day"><option value="all">Full feed</option><option value="0">Day 1</option><option value="1">Day 2</option></select></label></div></div>
+      <div class="timeline-body"><div id="legend" class="legend"></div>
+        <div class="map"><div id="mapLabels" aria-hidden="true"></div><div><div id="mapAxis" class="axis"></div>
+          <canvas id="grid" tabindex="0" role="img" aria-label="Cell status timeline. Use the arrow keys to inspect cells and intervals."></canvas></div></div>
+        <p id="inspect" class="inspect" aria-live="polite">Select a point or use the arrow keys to inspect a reading.</p></div>
       <div class="foot"><label class="inline">Rows <select id="density"><option value="0">All cells</option><option value="24">24 per page</option></select></label>
         <div class="pager"><span id="range"></span><button id="prevCells" aria-label="Previous cells">Previous</button><button id="nextCells" aria-label="Next cells">Next</button></div></div>
     </section>
-    <section class="panel" id="incidents"><div class="heading"><div><h2>Site incidents</h2><p>Overlapping cell outages merged at site level</p></div>
-      <label>Classification<select id="kind"><option value="all">All incidents</option><option value="unplanned">Unplanned</option><option value="planned">Planned</option></select></label></div>
-      <div class="scroll"><table><thead><tr><th>Site</th><th>Start</th><th>End</th><th>Duration</th><th>Cells</th><th>Classification</th></tr></thead><tbody id="events"></tbody></table></div>
-      <div class="foot"><span id="eventCount"></span><div class="pager"><button id="prevEvents">Previous</button><button id="nextEvents">Next</button></div></div>
-    </section>
-    <section class="panel" id="sleep"><div class="heading"><div><h2>Sleeping-cell suspects</h2><p>Each listed period had full availability, zero downlink bytes and zero connected users.</p></div></div>
-      <div class="scroll"><table><thead><tr><th>Cell</th><th>Day 2 period</th><th>Silent time</th><th>Day 1 traffic¹</th><th>Day 1 users²</th><th>Busy / matched slots</th></tr></thead><tbody id="suspects"></tbody></table></div>
-      <p class="note">¹ Sum over comparable 5-minute slots one day earlier. ² Median connected users in those slots. Separate periods preserve gaps in coverage.</p>
+    <section class="panel" id="sleep" aria-labelledby="sleep-title">
+      <div class="heading"><div><h2 id="sleep-title">Sleeping-cell evidence</h2><p>Each listed period had full availability, zero downlink bytes and zero connected users.</p></div></div>
+      <div class="scroll"><table><thead><tr><th scope="col">Cell</th><th scope="col">Day 2 period</th><th scope="col">Silent time</th><th scope="col">Day 1 traffic¹</th><th scope="col">Day 1 users²</th><th scope="col">Busy / matched slots</th></tr></thead><tbody id="suspects"></tbody></table></div>
+      <p class="note">¹ Traffic in comparable slots one day earlier. ² Median connected users in those slots. Gaps in coverage split the reported periods.</p>
     </section>
   </main>
   <script id="embedded" type="application/json"><!-- REPORT --></script>
