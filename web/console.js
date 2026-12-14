@@ -7,9 +7,10 @@ const states = {
   S: ["Sleeping suspect", "#9053b1"], M: ["Missing", "#8494a8"], R: ["Decommissioned", "#e7ecf2"]
 };
 let report, mapPage = 0, eventPage = 0, visible = [], firstSlot = 0, endSlot = 0;
-let selectedRow = 0, selectedSlot = 0;
+let selectedRow = 0, selectedSlot = 0, rowTops = [], rowPitch = 1;
 const zone = () => el("tz").value;
 const instant = (i) => new Date(Date.parse(report.start) + i * report.slot_seconds * 1000);
+const siteOf = (id) => id.slice(0,id.lastIndexOf("-"));
 function stamp(i, date = true) {
   return instant(i).toLocaleString("en-GB", {timeZone:zone(), ...(date ? {day:"2-digit",month:"short"} : {}),
     hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
@@ -146,30 +147,70 @@ function drawMap() {
   const pageSize = Number(el("density").value) || Math.max(1,rows.length);
   const offset = mapPage*pageSize;
   visible = rows.slice(offset,offset+pageSize);
+  const detail = Number(el("density").value) > 0;
   firstSlot = el("day").value === "all" ? 0 : Number(el("day").value)*288;
   endSlot = el("day").value === "all" ? report.slots : Math.min(firstSlot+288, report.slots);
   el("prevCells").disabled=mapPage===0;
   el("nextCells").disabled=offset+pageSize>=rows.length;
-  el("range").textContent=rows.length ? (offset+1)+"–"+(offset+visible.length)+" of "+rows.length : "0 cells";
+  el("range").textContent=rows.length ? "Cells "+(offset+1)+"–"+(offset+visible.length)+" of "+rows.length : "0 cells";
   const canvas=el("grid"), count=visible.length, width=Math.max(1,endSlot-firstSlot);
-  const height = Math.max(64,Math.min(480,count*(count<=24?18:1)));
-  canvas.style.height=height+"px"; canvas.width=width; canvas.height=Math.max(1,count);
-  canvas.style.imageRendering="pixelated";
+  const siteGap=detail?5:0;
+  rowPitch=detail?19:1;
+  rowTops=[];
+  let height=0, lastSite="";
+  visible.forEach((cell,index)=>{
+    const site=siteOf(cell.id);
+    if(index && site!==lastSite) height+=siteGap;
+    rowTops.push(height);
+    height+=rowPitch;
+    lastSite=site;
+  });
+  height=Math.max(64,height);
+  canvas.style.height=height+"px";
+  const scale=window.devicePixelRatio||1;
+  const plotWidth=Math.max(1,canvas.clientWidth);
+  canvas.width=Math.round(plotWidth*scale); canvas.height=Math.round(height*scale);
   const ctx=canvas.getContext("2d");
+  ctx.scale(scale,scale);
+  ctx.fillStyle="#f4f7fa"; ctx.fillRect(0,0,plotWidth,height);
+  const slotWidth=plotWidth/width;
   visible.forEach((cell,y) => {
-    let left=firstSlot;
-    while(left<endSlot) {
-      const code=cell.states[left]; let right=left+1;
-      while(right<endSlot && cell.states[right]===code) right++;
-      ctx.fillStyle=states[code][1]; ctx.fillRect(left-firstSlot,y,right-left,1);
-      left=right;
+    const top=rowTops[y], site=siteOf(cell.id);
+    if(detail) {
+      const gap=Math.min(.75,slotWidth*.2);
+      for(let slot=firstSlot;slot<endSlot;slot++) {
+        ctx.fillStyle=states[cell.states[slot]][1];
+        ctx.fillRect((slot-firstSlot)*slotWidth+gap,top+1,
+          Math.max(.55,slotWidth-2*gap),rowPitch-2);
+      }
+      if(y>0 && site!==siteOf(visible[y-1].id)) {
+        ctx.fillStyle="#cbd5e1";
+        ctx.fillRect(0,top-siteGap/2,plotWidth,1);
+      }
+    } else {
+      let left=firstSlot;
+      while(left<endSlot) {
+        const code=cell.states[left]; let right=left+1;
+        while(right<endSlot && cell.states[right]===code) right++;
+        ctx.fillStyle=states[code][1];
+        ctx.fillRect((left-firstSlot)*slotWidth,top,(right-left)*slotWidth,rowPitch);
+        left=right;
+      }
     }
   });
   const labels=[];
-  const every=count<=24?Math.max(1,Math.ceil(count*17/height)):Math.ceil(count/8);
-  for(let i=0;i<count;i+=every) {
-    const label=elem("span",visible[i].id);
-    label.style.top=(i/count*height)+"px"; labels.push(label);
+  if(detail) {
+    for(let i=0;i<count;i++) {
+      const id=visible[i].id, label=elem("span",id,"cell-label");
+      label.style.top=rowTops[i]+"px";
+      labels.push(label);
+    }
+  } else {
+    const every=Math.ceil(count/8);
+    for(let i=0;i<count;i+=every) {
+      const label=elem("span",visible[i].id,"overview-label");
+      label.style.top=rowTops[i]+"px"; labels.push(label);
+    }
   }
   el("mapLabels").replaceChildren(...labels);
   if(endSlot>firstSlot) axis("mapAxis",firstSlot,endSlot);
@@ -179,7 +220,8 @@ function drawMap() {
 function inspect() {
   if(!visible.length) return;
   const c=visible[selectedRow];
-  el("inspect").textContent=[c.id,c.vendor,c.cluster,stamp(selectedSlot),states[c.states[selectedSlot]][0]].join("  ·  ");
+  const sector=c.id.slice(c.id.lastIndexOf("-")+1);
+  el("inspect").textContent=[c.id,"Site "+siteOf(c.id),"Sector "+sector,c.vendor,c.cluster,stamp(selectedSlot),states[c.states[selectedSlot]][0]].join("  ·  ");
 }
 function cellLink(id, slot, affectedCell = id) {
   const link=elem("button",id,"site");
@@ -275,7 +317,10 @@ async function main() {
   const grid=el("grid");
   function point(e) {
     const rect=grid.getBoundingClientRect();
-    selectedRow=Math.max(0,Math.min(visible.length-1,Math.floor((e.clientY-rect.top)/rect.height*visible.length)));
+    const y=e.clientY-rect.top;
+    let row=rowTops.findIndex(top=>y>=top && y<top+rowPitch);
+    if(row<0) row=rowTops.findIndex(top=>top>y)-1;
+    selectedRow=Math.max(0,Math.min(visible.length-1,row<0?0:row));
     selectedSlot=firstSlot+Math.max(0,Math.min(endSlot-firstSlot-1,Math.floor((e.clientX-rect.left)/rect.width*(endSlot-firstSlot))));
     inspect();
   }
@@ -287,6 +332,7 @@ async function main() {
     selectedSlot=Math.max(firstSlot,Math.min(endSlot-1,selectedSlot+(e.key==="ArrowRight")-(e.key==="ArrowLeft")));
     inspect();
   };
+  new ResizeObserver(()=>drawMap()).observe(el("grid").parentElement);
   bindTraffic();
   const links=[...document.querySelectorAll(".main-nav a")];
   const mast=document.querySelector(".masthead");

@@ -65,10 +65,11 @@
         <div class="controls"><label class="field"><span>Find cell or site</span><input id="query" type="search" placeholder="Cell or site ID" autocomplete="off"></label>
           <label class="field"><span>Time range</span><select id="day"><option value="all">Full feed</option><option value="0">Day 1</option><option value="1">Day 2</option></select></label></div></div>
       <div class="timeline-body"><div id="legend" class="legend"></div>
+        <p class="map-guide">Each colored tile is one 5-minute interval. A divider groups the three sectors on one site.</p>
         <div class="map"><div id="mapLabels" aria-hidden="true"></div><div><div id="mapAxis" class="axis"></div>
           <canvas id="grid" tabindex="0" role="img" aria-label="Cell status timeline. Use the arrow keys to inspect cells and intervals."></canvas></div></div>
         <p id="inspect" class="inspect" aria-live="polite">Select a point or use the arrow keys to inspect a reading.</p></div>
-      <div class="foot"><label class="inline">Rows <select id="density"><option value="0">All cells</option><option value="24">24 per page</option></select></label>
+      <div class="foot"><label class="inline">View <select id="density"><option value="24" selected>Cell detail · 24</option><option value="0">Network overview · 480</option></select></label>
         <div class="pager"><span id="range"></span><button id="prevCells" aria-label="Previous cells">Previous</button><button id="nextCells" aria-label="Next cells">Next</button></div></div>
     </section>
     <section class="panel" id="sleep" aria-labelledby="sleep-title">
