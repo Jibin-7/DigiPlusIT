@@ -35,7 +35,7 @@ The 277,700 arrivals included 5,420 superseded rows. Of the 276,480 possible cel
 
 ## Run locally
 
-Use Python 3.11 or later. The pipeline, console and tests use the standard library. Put the original three files together in any local directory. Run these commands from the repository root, substituting the directory that contains your CSVs for `data`.
+Use Python 3.11 or later. The pipeline, console and tests use the standard library. Put the original three files together in any local directory. Run these commands from the repository root, substituting the directory that contains your CSVs for `data`. If pulled from the repository, create a new folder "data" and add the CSV files inside it!
 
 ```sh
 python handover.py run --data "data" --workers 4
