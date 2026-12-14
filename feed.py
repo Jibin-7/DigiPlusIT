@@ -1,6 +1,7 @@
 """Read a live CSV stream in bounded batches and checkpoint winning readings on disk."""
 import csv
 import sqlite3
+from pathlib import Path
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing
@@ -104,3 +105,31 @@ def ingest(data, path, workers, start, hours):
             raise ValueError("Reading outside the specified feed period")
         db.execute("INSERT INTO feed_info VALUES(?,?,?)", (arrivals, start, hours * 12))
     return arrivals
+
+
+def ingest_late(db_path, late_path, workers, start, hours):
+    """Apply a correction feed by ingest_seq without replaying the original KPI file."""
+    if workers < 1 or hours <= 0:
+        raise ValueError("workers and hours must be positive")
+    bounds = (start, start + hours * 3600)
+    with closing(sqlite3.connect(db_path)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS late_applied (seq INTEGER PRIMARY KEY)")
+        inventory = {row[0] for row in db.execute("SELECT cell_id FROM inventory")}
+        rows, inserted, changed = 0, 0, 0
+        for batch in ordered_batches(late_path, workers):
+            for reading in batch:
+                cell, slot, seq = reading[:3]
+                rows += 1
+                if cell not in inventory:
+                    raise ValueError(f"Late reading contains an unknown cell: {cell}")
+                if not bounds[0] <= slot < bounds[1]:
+                    raise ValueError(f"Late reading is outside the feed period: {cell}, {slot}")
+                marker = db.execute("INSERT OR IGNORE INTO late_applied VALUES(?)", (seq,))
+                if not marker.rowcount:
+                    continue
+                inserted += 1
+                db.execute(UPSERT, reading)
+                changed += db.execute("SELECT changes()").fetchone()[0]
+        if inserted:
+            db.execute("UPDATE feed_info SET arrivals=arrivals+?", (inserted,))
+        return {"rows": rows, "new_rows": inserted, "winning_updates": changed}

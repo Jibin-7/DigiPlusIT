@@ -11,7 +11,7 @@ from time import perf_counter
 from urllib.parse import urlsplit
 
 from detection import HANDOVER, analyze
-from feed import ingest, timestamp
+from feed import ingest, ingest_late, timestamp
 
 WEB = Path(__file__).resolve().parent / "web"
 DEFAULT_DB = Path("build/feed.sqlite")
@@ -96,11 +96,18 @@ def main():
     run.add_argument("--start", default="2026-12-07T00:00:00Z")
     run.add_argument("--hours", type=int, default=48)
     replay = commands.add_parser("replay", help="Reapply detection to cached clean counters")
+    replay.add_argument("--min-down-intervals", type=int, default=2)
+    late = commands.add_parser("apply-late", help="Apply a late CSV to an existing checkpoint")
+    late.add_argument("--late", type=Path, required=True, help="Late readings CSV")
+    late.add_argument("--workers", type=int, default=4)
+    late.add_argument("--start", default="2026-12-07T00:00:00Z")
+    late.add_argument("--hours", type=int, default=48)
+    late.add_argument("--min-down-intervals", type=int, default=3)
     host = commands.add_parser("serve", help="Open the local HTTP API and web console")
     host.add_argument("--port", type=int, default=8765)
     export = commands.add_parser("export", help="Save a private, self-contained HTML console")
     export.add_argument("--out", type=Path, required=True)
-    for command in (run, replay, host, export):
+    for command in (run, replay, late, host, export):
         command.add_argument("--db", type=Path, default=DEFAULT_DB)
     args = cli.parse_args()
     if args.action == "run":
@@ -110,9 +117,16 @@ def main():
     elif args.action == "replay":
         if not args.db.is_file():
             cli.error("Build the checkpoint with run first")
-        report = analyze(args.db)
+        report = analyze(args.db, args.min_down_intervals)
         save_report(args.db, report)
         print(json.dumps(brief(report)))
+    elif args.action == "apply-late":
+        if not args.db.is_file():
+            cli.error("Build the checkpoint with run first")
+        result = ingest_late(args.db, args.late, args.workers, timestamp(args.start), args.hours)
+        report = analyze(args.db, args.min_down_intervals)
+        save_report(args.db, report)
+        print(json.dumps({"late_feed": result, **brief(report)}))
     else:
         html = page(read_report(args.db))
         args.out.parent.mkdir(parents=True, exist_ok=True)

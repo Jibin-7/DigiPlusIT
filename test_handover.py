@@ -22,11 +22,13 @@ class HandoverRules(unittest.TestCase):
             for slot, seq, counter, avail, prb in arrivals:
                 db.execute(UPSERT, ("T-1", start+slot*300, seq, counter, prb, 0, 0, 1, avail))
             result = analyze_db(db)
+            stricter = analyze_db(db, min_down_intervals=3)
         self.assertEqual(result["clean"], 6)
         self.assertEqual(result["total_bytes"], 490)
         self.assertEqual(result["cells"][0]["states"], "AAUUMDMDRR")
         self.assertEqual(result["unplanned"], 1)
         self.assertEqual(result["mean_prb"], "38.00")
+        self.assertEqual(stricter["unplanned"], 0)
 
     def test_transitive_overlap_touching_and_full_containment(self):
         spans = {"T": [(1, 4, "a"), (3, 6, "b"), (5, 8, "c"), (8, 10, "a")]}

@@ -74,13 +74,15 @@ def site_incidents(cell_runs, windows, start):
     return sorted(incidents, key=lambda event: (event["start"], event["site"]))
 
 
-def analyze(path):
+def analyze(path, min_down_intervals=2):
     with closing(sqlite3.connect(path)) as db:
         db.row_factory = sqlite3.Row
-        return analyze_db(db)
+        return analyze_db(db, min_down_intervals)
 
 
-def analyze_db(db):
+def analyze_db(db, min_down_intervals=2):
+    if min_down_intervals < 1:
+        raise ValueError("Minimum down intervals must be positive")
     arrivals, start, slots = db.execute("SELECT * FROM feed_info").fetchone()
     windows = defaultdict(list)
     for row in db.execute("SELECT * FROM windows"):
@@ -120,7 +122,7 @@ def analyze_db(db):
                 profile["max"] = raw if profile["max"] is None else max(raw, profile["max"])
                 profile["over_one"] += int(raw > 1)
         for a, b in runs(i for i, state in enumerate(states) if state == "D"):
-            if b-a >= 2:
+            if b-a >= min_down_intervals:
                 cell_runs[site].append((a, b, cid))
         periods = list(sleeping_periods(points))
         if periods:
@@ -139,6 +141,7 @@ def analyze_db(db):
         cell["states"] = "".join(cell["states"])
     total = sum(traffic)
     return {"handover_ref": HANDOVER, "start": utc(start), "slots": slots,
+            "min_down_intervals": min_down_intervals,
             "slot_seconds": STEP, "arrivals": arrivals, "clean": clean, "total_bytes": total,
             "traffic_gb": f"{total/1e9:.2f}", "unplanned": sum(not x["planned"] for x in incidents),
             "mean_prb": f"{prb_sum/prb_count:.2f}" if prb_count else None, "prb_samples": prb_count,

@@ -2,9 +2,9 @@ DGP1.eyJ2IjoxLCJyIjoiMjMyMTg0IiwibiI6IkppYmluIFNhanUgSm9zZXBoIiwicyI6MTc5NzIyNzU
 
 # Night shift handover
 
-The feed contains **70,207.20 GB** of downlink traffic and **23 unplanned site incidents** over 48 hours. Five further incidents fit fully within an approved maintenance window. Six cells stayed available with no traffic at times when they had served users the previous day.
+Before the late rows and rule change, the original feed contained **70,207.20 GB** of downlink traffic and **23 unplanned site incidents** under the original two-interval threshold. Five further site incidents fit fully within approved maintenance windows. The six A5 suspects stayed available with no traffic when they had served users the previous day.
 
-## Last night
+## Last night in the original feed
 
 The final observed night runs from **8 December 18:00 to 9 December 05:30 IST**, when the feed ends. Six unplanned incidents started during that period. The longest affected sectors 1 and 2 at MH6115 for 60 minutes. MH7248 and MH7262 each lost all three sectors. The counters establish the affected cells and times. They do not identify the physical cause.
 
@@ -28,14 +28,30 @@ MH4309 and MH7701 also went down that night. Their outages fit within tickets CH
 | A3 · unplanned site incidents | 23 |
 | A4 · mean PRB percentage | 42.07 |
 | A5 · sleeping-cell suspects | MH4497-1, MH4991-2, MH5942-2, MH6520-1, MH6679-3, MH9276-1 |
-| A6 · changed traffic in GB | Awaiting the unlocked change request |
-| A7 · changed unplanned incidents | Awaiting the unlocked change request |
+| A6 · traffic after late rows, GB | 70208.04 |
+| A7 · unplanned incidents with three-interval rule | 21 |
 
-The 277,700 arrivals included 5,420 superseded rows. Of the 276,480 possible cell/interval pairs, 2,180 were empty after decommissioning and a further 2,020 were missing. The 83 observed counter decreases use the restart rule. The exact byte total is 70,207,204,029,046.
+The original 277,700 arrivals included 5,420 superseded rows. The 90 late arrivals supplied 69 previously missing cell/interval pairs and replaced 21 existing readings under R1. The updated checkpoint has 272,349 clean readings. The 83 observed counter decreases use the restart rule. The updated exact byte total is 70,208,036,333,396.
+
+## Change request
+
+Apply the small correction feed to the saved clean checkpoint, then group three consecutive down intervals instead of two. For example, when the CSV is in a local `data` directory, run:
+
+```sh
+python handover.py apply-late --db build/feed.sqlite --late data/kpi_late.csv --workers 4
+```
+
+On Windows Command Prompt with the late CSV on the Desktop, use:
+
+```cmd
+python handover.py apply-late --late "%USERPROFILE%\Desktop\kpi_late.csv" --workers 4
+```
+
+This reads the 90-row correction feed and updates the existing SQLite checkpoint. It does not reread `kpi_5min.csv`. Repeating this command is safe because each late ingest sequence is recorded. The report gives **70,208.04 GB** and **21 unplanned site incidents**.
 
 ## Run locally
 
-Use Python 3.11 or later. The pipeline, console and tests use the standard library. Put the original three files together in any local directory. Run these commands from the repository root, substituting the directory that contains your CSVs for `data`. If pulled from the repository, create a new folder "data" and add the CSV files inside it!
+Use Python 3.11 or later. The pipeline, console and tests use the standard library. Put the original three files together in any local directory. Run these commands from the repository root, substituting the directory that contains your CSVs for `data`.
 
 ```sh
 python handover.py run --data "data" --workers 4
@@ -58,7 +74,7 @@ The exported HTML opens offline. Replay applies the current detection rules to t
 
 - **Arrival order.** A CSV reader sends batches of 2,048 records to a process pool for timestamp and numeric conversion. The reader keeps at most two submitted batches per worker in flight. A single SQLite writer retains the highest ingest sequence for each cell and timestamp, including duplicates in different batches. Disk storage accepts the full two-hour lateness bound. At end of feed the reader has seen every correction.
 - **Time order.** A primary-key index supplies readings one cell at a time in timestamp order. Each first reading contributes zero. A falling counter contributes its new value. Across a gap, the next reading still uses the preceding observed counter. The traffic chart assigns the full delta to the interval of the later reading.
-- **Outages.** Only zero available seconds marks an observed down slot. A gap or a positive reading ends the run. Runs of at least two slots qualify. The site merge takes the transitive union of overlapping half-open intervals. Two incidents that only touch at an endpoint remain separate. One approved window for the same site must contain the entire merged interval, including its last five minutes. Window timestamps are converted from IST before comparison.
+- **Outages.** Only zero available seconds marks an observed down slot. A gap or a positive reading ends the run. The original calculation required two consecutive slots. The change request raises this to three. The site merge takes the transitive union of overlapping half-open intervals. Two incidents that only touch at an endpoint remain separate. One approved window for the same site must contain the entire merged interval, including its last five minutes. Window timestamps are converted from IST before comparison.
 - **PRB.** The mean weights every clean nonempty reading equally. There are 270,883 such readings and 1,397 empty values.
 - **Sleeping cells.** A candidate needs six consecutive day-2 slots with 300 available seconds, zero bytes and zero connected users. At least 80% of that run must have comparable observations one day earlier. At least 80% of those observations must show five or more users and at least 10 MB per slot. First readings and deltas spanning a gap cannot establish a five-minute baseline. Gaps split candidate periods. This conservative method can miss shorter incidents or cells with sparse baselines.
 
