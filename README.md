@@ -28,8 +28,8 @@ The counters show when and where the cells went down; they do not identify a phy
 
 Both Render links are live. The root page is the corrected handover, built with the late rows and the three-consecutive-interval incident rule. The `/original/` page is the baseline built from `kpi_5min.csv` alone, using the original two-interval rule.
 
-- [Corrected handover: late rows applied, three-interval rule](https://digiplusit-avrb.onrender.com/)
 - [Original feed: before `kpi_late.csv`, two-interval rule](https://digiplusit-avrb.onrender.com/original/)
+- [Corrected handover: late rows applied, three-interval rule](https://digiplusit-avrb.onrender.com/)
 
 I checked the deployed summaries: the corrected page shows 272,349 clean readings, 70,208.04 GB and 21 unplanned incidents; the original page shows 272,280 clean readings, 70,207.20 GB and 23 unplanned incidents. Both also show 5 planned incidents. The static pages contain the processed dashboard report, not the source CSV files. To update either page, export its HTML into the corresponding folder under `public/` and push the generated page to `main`.
 
